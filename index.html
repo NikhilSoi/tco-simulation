@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TCO Supply Chain Simulation</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;color:#1a1a1a;background:#f5f5f5;min-height:100vh}
+  .page{max-width:900px;margin:0 auto;padding:1.5rem}
+  .top-bar{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1.25rem;flex-wrap:wrap;gap:8px}
+  .top-bar h1{font-size:18px;font-weight:600;color:#111}
+  .top-bar p{font-size:12px;color:#666;margin-top:3px}
+  .badge{font-size:11px;padding:3px 10px;border-radius:20px;background:#dbeafe;color:#1e40af;font-weight:600}
+  .kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1.25rem}
+  .kpi{background:#fff;border-radius:10px;padding:.75rem 1rem;border:1px solid #e5e7eb}
+  .kpi-label{font-size:11px;color:#6b7280;margin-bottom:4px}
+  .kpi-val{font-size:20px;font-weight:600;color:#111}
+  .kpi-val.good{color:#16a34a}
+  .kpi-val.bad{color:#dc2626}
+  .kpi-val.warn{color:#d97706}
+  .tabs{display:flex;gap:0;margin-bottom:1.25rem;border-bottom:1px solid #e5e7eb}
+  .tab{padding:8px 16px;font-size:13px;cursor:pointer;border:none;background:transparent;color:#6b7280;border-bottom:2px solid transparent;margin-bottom:-1px;font-weight:500}
+  .tab.active{color:#111;border-bottom-color:#111}
+  .tab:hover:not(.active){color:#333;background:#f9f9f9}
+  .panel{display:none}.panel.active{display:block}
+  .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:1rem 1.25rem;margin-bottom:1rem}
+  .card-title{font-size:12px;font-weight:600;margin-bottom:.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:.04em}
+  .supplier-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:1rem}
+  .supplier-card{border:1px solid #e5e7eb;border-radius:12px;padding:.875rem;cursor:pointer;transition:all .15s;background:#fff}
+  .supplier-card:hover{border-color:#9ca3af;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+  .supplier-card.selected{border:2px solid #2563eb;background:#eff6ff}
+  .s-name{font-size:13px;font-weight:600;margin-bottom:2px;color:#111}
+  .s-loc{font-size:11px;color:#9ca3af;margin-bottom:8px}
+  .s-row{display:flex;justify-content:space-between;font-size:12px;padding:3px 0;border-bottom:1px solid #f3f4f6}
+  .s-row:last-child{border:none}
+  .s-row span:first-child{color:#6b7280}
+  .good-val{color:#16a34a;font-weight:500}
+  .bad-val{color:#dc2626;font-weight:500}
+  .mid-val{color:#d97706;font-weight:500}
+  .slider-block{margin-bottom:1rem}
+  .slider-label{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
+  .slider-label span:first-child{color:#374151}
+  .slider-label span:last-child{font-weight:600;color:#111}
+  input[type=range]{width:100%;accent-color:#2563eb;height:4px}
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  .btn{padding:8px 18px;border:1px solid #d1d5db;border-radius:8px;cursor:pointer;background:#fff;color:#111;font-size:13px;font-weight:500;transition:all .15s}
+  .btn:hover{background:#f9fafb;border-color:#9ca3af}
+  .btn-primary{background:#111;color:#fff;border-color:#111}
+  .btn-primary:hover{background:#333;border-color:#333}
+  .btn-primary:disabled{background:#9ca3af;border-color:#9ca3af;cursor:not-allowed}
+  .btn-copy{background:#f0fdf4;color:#16a34a;border-color:#86efac;font-weight:600}
+  .btn-copy:hover{background:#dcfce7}
+  .breakdown-row{display:flex;align-items:center;gap:8px;margin-bottom:7px;font-size:12px}
+  .breakdown-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+  .breakdown-label{flex:1;color:#6b7280}
+  .breakdown-val{font-weight:600;min-width:65px;text-align:right;color:#111}
+  .event-log{max-height:150px;overflow-y:auto;font-size:12px}
+  .event-item{padding:5px 0;border-bottom:1px solid #f3f4f6;display:flex;gap:8px}
+  .event-item:last-child{border:none}
+  .ev-round{color:#9ca3af;min-width:32px;font-weight:500}
+  .ev-text{flex:1;color:#374151}
+  .ev-impact{font-weight:600;min-width:70px;text-align:right}
+  .ev-impact.pos{color:#16a34a}
+  .ev-impact.neg{color:#dc2626}
+  .sim-btn-row{display:flex;gap:8px;align-items:center;margin-bottom:1rem;flex-wrap:wrap}
+  .round-badge{font-size:12px;color:#6b7280}
+  .alert-box{padding:.75rem 1rem;border-radius:8px;margin-bottom:1rem;font-size:13px;line-height:1.6;border:1px solid}
+  .alert-box.info{background:#eff6ff;color:#1e40af;border-color:#bfdbfe}
+  .alert-box.warn{background:#fffbeb;color:#92400e;border-color:#fde68a}
+  .alert-box.success{background:#f0fdf4;color:#166534;border-color:#bbf7d0}
+  .tco-table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
+  .tco-table th{text-align:left;padding:6px 8px;border-bottom:1px solid #e5e7eb;color:#6b7280;font-weight:600;font-size:11px;text-transform:uppercase}
+  .tco-table td{padding:6px 8px;border-bottom:1px solid #f3f4f6;word-break:break-word;color:#374151}
+  .tco-table tr.total-row td{font-weight:600;background:#f9fafb;color:#111}
+  .score-ring{display:inline-flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;border:3px solid;font-size:22px;font-weight:700;flex-shrink:0}
+  .progress-bar-outer{background:#f3f4f6;border-radius:4px;height:8px;overflow:hidden;margin-top:4px}
+  .progress-bar-inner{height:100%;border-radius:4px;transition:width .4s}
+  .decision-tip{font-size:12px;color:#374151;line-height:1.6;margin-top:.5rem;padding:.625rem .875rem;border-left:3px solid #2563eb;background:#eff6ff;border-radius:0 6px 6px 0}
+  .copy-box{background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:1rem;font-size:11.5px;line-height:1.75;white-space:pre-wrap;font-family:'Courier New',Courier,monospace;max-height:280px;overflow-y:auto;color:#374151;margin-bottom:.75rem}
+  .copy-success{display:none;font-size:12px;color:#16a34a;margin-left:8px;font-weight:600}
+  .hint{font-size:11px;color:#9ca3af;margin-top:4px}
+  footer{text-align:center;font-size:11px;color:#9ca3af;margin-top:2rem;padding-top:1rem;border-top:1px solid #e5e7eb}
+  @media(max-width:600px){
+    .supplier-grid,.two-col,.three-col,.kpi-row{grid-template-columns:1fr}
+    .tabs{overflow-x:auto}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+<div class="top-bar">
+  <div>
+    <h1>Supply Chain Manager — TCO Simulation</h1>
+    <p>You are head of procurement. Minimise true total cost over 6 quarters. &nbsp;|&nbsp; Hult International Business School</p>
+  </div>
+  <span class="badge" id="phase-badge">Setup phase</span>
+</div>
+
+<div class="kpi-row">
+  <div class="kpi"><div class="kpi-label">Invoice spend</div><div class="kpi-val" id="kpi-spend">£0</div></div>
+  <div class="kpi"><div class="kpi-label">True TCO</div><div class="kpi-val bad" id="kpi-tco">£0</div></div>
+  <div class="kpi"><div class="kpi-label">Quality score</div><div class="kpi-val" id="kpi-quality">—</div></div>
+  <div class="kpi"><div class="kpi-label">Disruptions</div><div class="kpi-val" id="kpi-disruptions">0</div></div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('setup')">1. Choose supplier</button>
+  <button class="tab" onclick="switchTab('params')">2. Set parameters</button>
+  <button class="tab" onclick="switchTab('run')">3. Run simulation</button>
+  <button class="tab" onclick="switchTab('analysis')">4. TCO analysis</button>
+</div>
+
+<!-- TAB 1 -->
+<div class="panel active" id="panel-setup">
+  <div class="alert-box info">Choose your primary supplier. Each has a different risk/cost profile. The cheapest unit price is rarely the cheapest total cost.</div>
+  <div class="supplier-grid">
+    <div class="supplier-card" id="sc-0" onclick="selectSupplier(0)">
+      <div class="s-name">AlphaSupply Co.</div>
+      <div class="s-loc">Shenzhen, China</div>
+      <div class="s-row"><span>Unit price</span><span class="good-val">£14.50</span></div>
+      <div class="s-row"><span>Lead time</span><span class="bad-val">12 weeks</span></div>
+      <div class="s-row"><span>Defect rate</span><span class="bad-val">4.2%</span></div>
+      <div class="s-row"><span>Disruption risk</span><span class="bad-val">High</span></div>
+      <div class="s-row"><span>ESG rating</span><span class="bad-val">C</span></div>
+      <div class="s-row"><span>Min. order</span><span>2,000 units</span></div>
+    </div>
+    <div class="supplier-card" id="sc-1" onclick="selectSupplier(1)">
+      <div class="s-name">EuroMid GmbH</div>
+      <div class="s-loc">Kraków, Poland</div>
+      <div class="s-row"><span>Unit price</span><span class="mid-val">£19.80</span></div>
+      <div class="s-row"><span>Lead time</span><span class="mid-val">5 weeks</span></div>
+      <div class="s-row"><span>Defect rate</span><span class="mid-val">1.8%</span></div>
+      <div class="s-row"><span>Disruption risk</span><span class="mid-val">Medium</span></div>
+      <div class="s-row"><span>ESG rating</span><span class="mid-val">B</span></div>
+      <div class="s-row"><span>Min. order</span><span>500 units</span></div>
+    </div>
+    <div class="supplier-card" id="sc-2" onclick="selectSupplier(2)">
+      <div class="s-name">BritMake Ltd.</div>
+      <div class="s-loc">Birmingham, UK</div>
+      <div class="s-row"><span>Unit price</span><span class="bad-val">£27.00</span></div>
+      <div class="s-row"><span>Lead time</span><span class="good-val">2 weeks</span></div>
+      <div class="s-row"><span>Defect rate</span><span class="good-val">0.5%</span></div>
+      <div class="s-row"><span>Disruption risk</span><span class="good-val">Low</span></div>
+      <div class="s-row"><span>ESG rating</span><span class="good-val">A+</span></div>
+      <div class="s-row"><span>Min. order</span><span>100 units</span></div>
+    </div>
+  </div>
+  <div id="supplier-tip" class="decision-tip" style="display:none"></div>
+  <div style="display:flex;justify-content:flex-end;margin-top:.75rem">
+    <button class="btn btn-primary" onclick="switchTab('params')">Set parameters →</button>
+  </div>
+</div>
+
+<!-- TAB 2 -->
+<div class="panel" id="panel-params">
+  <div class="two-col">
+    <div class="card">
+      <div class="card-title">Demand & ordering</div>
+      <div class="slider-block">
+        <div class="slider-label"><span>Annual demand</span><span id="lbl-demand">5,000 units</span></div>
+        <input type="range" min="1000" max="20000" step="500" value="5000" id="sl-demand" oninput="updateParams()">
+      </div>
+      <div class="slider-block">
+        <div class="slider-label"><span>Order frequency</span><span id="lbl-freq">Bi-annual</span></div>
+        <input type="range" min="1" max="4" step="1" value="2" id="sl-freq" oninput="updateParams()">
+        <div style="display:flex;justify-content:space-between" class="hint"><span>Annual</span><span>Bi-annual</span><span>Quarterly</span><span>Monthly</span></div>
+      </div>
+      <div class="slider-block">
+        <div class="slider-label"><span>Safety stock buffer</span><span id="lbl-safety">6 weeks</span></div>
+        <input type="range" min="1" max="20" step="1" value="6" id="sl-safety" oninput="updateParams()">
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Company cost context</div>
+      <div class="slider-block">
+        <div class="slider-label"><span>Cost of capital</span><span id="lbl-coc">8%</span></div>
+        <input type="range" min="4" max="20" step="1" value="8" id="sl-coc" oninput="updateParams()">
+      </div>
+      <div class="slider-block">
+        <div class="slider-label"><span>Downtime cost / day</span><span id="lbl-down">£2,000</span></div>
+        <input type="range" min="500" max="10000" step="500" value="2000" id="sl-down" oninput="updateParams()">
+      </div>
+      <div class="slider-block">
+        <div class="slider-label"><span>Rework cost / defect</span><span id="lbl-rework">£85</span></div>
+        <input type="range" min="10" max="500" step="5" value="85" id="sl-rework" oninput="updateParams()">
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Estimated annual cost breakdown (before risk events)</div>
+    <div id="breakdown-preview"><div style="color:#9ca3af;font-size:12px">Select a supplier first to see cost preview.</div></div>
+  </div>
+  <div style="display:flex;justify-content:space-between">
+    <button class="btn" onclick="switchTab('setup')">← Back</button>
+    <button class="btn btn-primary" onclick="initAndRun()">Start simulation →</button>
+  </div>
+</div>
+
+<!-- TAB 3 -->
+<div class="panel" id="panel-run">
+  <div class="sim-btn-row">
+    <button class="btn btn-primary" id="btn-next" onclick="nextQuarter()">Run next quarter</button>
+    <button class="btn" onclick="resetSim()">Reset</button>
+    <span class="round-badge" id="round-label">Quarter 0 of 6</span>
+  </div>
+  <div id="event-alert" style="display:none"></div>
+  <div class="two-col">
+    <div class="card">
+      <div class="card-title">Quarterly TCO — stacked cost bars</div>
+      <div id="chart-bars" style="min-height:160px"><div style="color:#9ca3af;font-size:12px;padding-top:2rem;text-align:center">Run a quarter to see data</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">This quarter's cost breakdown</div>
+      <div id="quarter-breakdown"><div style="color:#9ca3af;font-size:12px">Run a quarter to see the breakdown.</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Event log</div>
+    <div class="event-log" id="event-log"><div style="color:#9ca3af;font-size:12px">No events yet. Start running quarters.</div></div>
+  </div>
+  <div id="game-over" style="display:none">
+    <div class="alert-box success" style="margin-top:.5rem">Simulation complete — go to TCO Analysis to see your results and copy your AI debrief prompt.</div>
+    <button class="btn btn-primary" onclick="switchTab('analysis')" style="margin-top:.5rem">See full analysis →</button>
+  </div>
+</div>
+
+<!-- TAB 4 -->
+<div class="panel" id="panel-analysis">
+  <div id="analysis-content">
+    <div class="alert-box info">Complete the simulation (all 6 quarters) to see your full TCO analysis.</div>
+  </div>
+</div>
+
+<footer>TCO Supply Chain Simulation &nbsp;|&nbsp; Hult International Business School &nbsp;|&nbsp; Operations & Supply Chain Management &nbsp;|&nbsp; Open source — free to use and adapt</footer>
+</div>
+
+<script>
+const SUPPLIERS=[
+  {name:'AlphaSupply Co.',loc:'Shenzhen, China',price:14.5,leadWeeks:12,defectRate:0.042,disruptRisk:0.28,disruptDays:18,holdingMult:1.0,freight:2.2,qualification:8000,esg:'C',esgPenalty:3200,switchCost:22000,tip:'Lowest unit price — but 12-week lead time forces large safety stock, defects are expensive at scale, and disruption risk is high. Classic case study for hidden costs.'},
+  {name:'EuroMid GmbH',loc:'Kraków, Poland',price:19.8,leadWeeks:5,defectRate:0.018,disruptRisk:0.10,disruptDays:7,holdingMult:0.6,freight:0.9,qualification:4000,esg:'B',esgPenalty:800,switchCost:10000,tip:'Mid-range across all dimensions. Shorter lead time reduces inventory holding. Lower defect rate cuts rework costs. Good comparison baseline.'},
+  {name:'BritMake Ltd.',loc:'Birmingham, UK',price:27.0,leadWeeks:2,defectRate:0.005,disruptRisk:0.04,disruptDays:2,holdingMult:0.3,freight:0.2,qualification:2000,esg:'A+',esgPenalty:0,switchCost:5000,tip:'Highest unit price — but 2-week lead means minimal safety stock, near-zero defects, very low disruption risk, and full ESG compliance. Often the best TCO for high-value goods.'}
+];
+
+const EVENTS=[
+  {id:'port',name:'Port congestion',affects:[0],msg:'Shenzhen port backlog delays shipment by 4 weeks.',downtimeDays:5,prob:0.35},
+  {id:'strike',name:'Logistics strike',affects:[0,1],msg:'EU transport strike delays inbound freight.',downtimeDays:3,extraFreightPct:0.04,prob:0.18},
+  {id:'quality',name:'Quality batch failure',affects:[0,1],msg:'A batch fails inspection — 8% additional defect rate this quarter.',extraDefectRate:0.08,prob:0.20},
+  {id:'tariff',name:'Tariff increase',affects:[0],msg:'Import tariff rises +3% on your component category.',extraFreightPct:0.03,prob:0.22},
+  {id:'capacity',name:'Capacity crunch',affects:[0,1,2],msg:'Partial shipment only — 3-day production delay.',downtimeDays:3,prob:0.12},
+  {id:'esg',name:'ESG compliance fine',affects:[0],msg:'Regulator issues fine for Tier-1 supplier labour standards.',esgFine:6500,prob:0.18},
+  {id:'fx',name:'FX movement',affects:[0,1],msg:'GBP weakens — import costs rise ~5% this quarter.',extraFreightPct:0.05,prob:0.20},
+  {id:'good',name:'Supplier efficiency gain',affects:[0,1,2],msg:'Process improvement reduces unit cost by 2% this quarter.',priceDiscount:0.02,prob:0.15},
+  {id:'flood',name:'Natural disaster',affects:[0],msg:'Flooding near facility causes 10-day production halt.',downtimeDays:10,prob:0.10}
+];
+
+let S={supplierIdx:null,demand:5000,freqIdx:1,safetyWeeks:6,coc:0.08,downtimeCost:2000,reworkCost:85,quarter:0,maxQ:6,history:[],totalSpend:0,totalTCO:0,totalDisruptions:0,qualityTotal:0};
+const freqLabels=['Annual','Bi-annual','Quarterly','Monthly'];
+
+function fmt(n){return '£'+Math.round(n).toLocaleString('en-GB')}
+function fmtN(n){return Math.round(n).toLocaleString('en-GB')}
+function pct(n){return Math.round(n*100)+'%'}
+
+function switchTab(id){
+  const ids=['setup','params','run','analysis'];
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',ids[i]===id));
+  document.querySelectorAll('.panel').forEach((p,i)=>p.classList.toggle('active',ids[i]===id));
+  if(id==='analysis') renderAnalysis();
+}
+
+function selectSupplier(i){
+  S.supplierIdx=i;
+  document.querySelectorAll('.supplier-card').forEach((c,j)=>c.classList.toggle('selected',j===i));
+  const tip=document.getElementById('supplier-tip');
+  tip.textContent=SUPPLIERS[i].tip;
+  tip.style.display='block';
+  updateParams();
+}
+
+function updateParams(){
+  S.demand=parseInt(document.getElementById('sl-demand').value);
+  S.freqIdx=parseInt(document.getElementById('sl-freq').value)-1;
+  S.safetyWeeks=parseInt(document.getElementById('sl-safety').value);
+  S.coc=parseInt(document.getElementById('sl-coc').value)/100;
+  S.downtimeCost=parseInt(document.getElementById('sl-down').value);
+  S.reworkCost=parseInt(document.getElementById('sl-rework').value);
+  document.getElementById('lbl-demand').textContent=fmtN(S.demand)+' units';
+  document.getElementById('lbl-freq').textContent=freqLabels[S.freqIdx];
+  document.getElementById('lbl-safety').textContent=S.safetyWeeks+' weeks';
+  document.getElementById('lbl-coc').textContent=Math.round(S.coc*100)+'%';
+  document.getElementById('lbl-down').textContent=fmt(S.downtimeCost);
+  document.getElementById('lbl-rework').textContent=fmt(S.reworkCost);
+  if(S.supplierIdx!==null) renderBreakdownPreview();
+}
+
+function calcCosts(s,d,extraDefect,extraFreightPct,priceDiscount){
+  const sup=SUPPLIERS[s];
+  const price=sup.price*(1-(priceDiscount||0));
+  const purchaseCost=d*price;
+  const freightCost=d*sup.freight*(1+(extraFreightPct||0));
+  const defRate=Math.min(sup.defectRate+(extraDefect||0),0.35);
+  const defects=Math.round(d*defRate);
+  const qualityCost=defects*S.reworkCost;
+  const avgInv=(d/(S.freqIdx+1))/2+(S.safetyWeeks/52*d);
+  const holdingCost=avgInv*price*(S.coc+0.08)*sup.holdingMult;
+  const adminCost=sup.freight*200+800;
+  return{purchaseCost,freightCost,qualityCost,holdingCost,adminCost,defects,defRate,price};
+}
+
+function renderBreakdownPreview(){
+  const c=calcCosts(S.supplierIdx,S.demand,0,0,0);
+  const total=c.purchaseCost+c.freightCost+c.qualityCost+c.holdingCost+c.adminCost;
+  const items=[
+    {l:'Purchase cost',v:c.purchaseCost,col:'#2563eb'},
+    {l:'Freight & customs',v:c.freightCost,col:'#d97706'},
+    {l:'Inventory holding',v:c.holdingCost,col:'#16a34a'},
+    {l:'Quality & rework',v:c.qualityCost,col:'#dc2626'},
+    {l:'Admin & procurement',v:c.adminCost,col:'#7c3aed'},
+  ];
+  let html='';
+  items.forEach(it=>{
+    const w=Math.round(it.v/total*100);
+    html+=`<div class="breakdown-row">
+      <div class="breakdown-dot" style="background:${it.col}"></div>
+      <div class="breakdown-label">${it.l}</div>
+      <div style="flex:2;padding:0 8px"><div class="progress-bar-outer"><div class="progress-bar-inner" style="width:${w}%;background:${it.col}"></div></div></div>
+      <div class="breakdown-val">${fmt(it.v)}</div>
+    </div>`;
+  });
+  html+=`<div style="border-top:1px solid #e5e7eb;margin-top:.5rem;padding-top:.5rem;display:flex;justify-content:space-between;font-weight:600;font-size:13px;color:#111"><span>Estimated annual TCO</span><span>${fmt(total)}</span></div>`;
+  html+=`<div class="hint" style="margin-top:4px">Purchase price = ${Math.round(c.purchaseCost/total*100)}% of true annual cost</div>`;
+  document.getElementById('breakdown-preview').innerHTML=html;
+}
+
+function initAndRun(){
+  if(S.supplierIdx===null){alert('Please select a supplier first.');return;}
+  switchTab('run');
+}
+
+function nextQuarter(){
+  if(S.supplierIdx===null){alert('Select a supplier first.');return;}
+  if(S.quarter>=S.maxQ) return;
+  S.quarter++;
+  document.getElementById('round-label').textContent='Quarter '+S.quarter+' of '+S.maxQ;
+  document.getElementById('phase-badge').textContent='Q'+S.quarter+' running';
+
+  const qDemand=Math.round(S.demand/4*(0.85+Math.random()*0.3));
+  const sup=SUPPLIERS[S.supplierIdx];
+  let extraDefect=0,extraFreightPct=0,priceDiscount=0,extraDowntime=0,esgFine=0;
+  const triggered=[];
+  EVENTS.filter(e=>e.affects.includes(S.supplierIdx)).forEach(ev=>{
+    if(Math.random()<ev.prob*(S.quarter===1?0.5:1)){
+      triggered.push(ev);
+      extraDefect+=(ev.extraDefectRate||0);
+      extraFreightPct+=(ev.extraFreightPct||0);
+      priceDiscount+=(ev.priceDiscount||0);
+      extraDowntime+=(ev.downtimeDays||0);
+      esgFine+=(ev.esgFine||0);
+    }
+  });
+
+  const c=calcCosts(S.supplierIdx,qDemand,extraDefect,extraFreightPct,priceDiscount);
+  const downtimeCostQ=extraDowntime*S.downtimeCost;
+  const qualificationQ=S.quarter===1?sup.qualification:0;
+  const esgQ=sup.esgPenalty/4+esgFine;
+  const quarterTCO=c.purchaseCost+c.freightCost+c.qualityCost+c.holdingCost+c.adminCost+downtimeCostQ+qualificationQ+esgQ;
+  const qualScore=Math.max(0,Math.round(100-c.defRate*1200-(extraDowntime*2)));
+
+  S.totalSpend+=c.purchaseCost;
+  S.totalTCO+=quarterTCO;
+  S.totalDisruptions+=triggered.length;
+  S.qualityTotal+=qualScore;
+
+  const h={q:S.quarter,demand:qDemand,purchase:c.purchaseCost,freight:c.freightCost,quality:c.qualityCost,holding:c.holdingCost,admin:c.adminCost,downtime:downtimeCostQ,qualification:qualificationQ,esg:esgQ,total:quarterTCO,events:triggered,qualScore,defects:c.defects,defRate:c.defRate};
+  S.history.push(h);
+
+  updateKPIs();
+  renderBars();
+  renderQuarterBreakdown(h);
+  renderEventLog(triggered,S.quarter,downtimeCostQ);
+
+  if(triggered.length>0){
+    const isGood=triggered.every(e=>e.id==='good');
+    const msgs=triggered.map(e=>'<strong>'+e.name+':</strong> '+e.msg).join('<br>');
+    const el=document.getElementById('event-alert');
+    el.className='alert-box '+(isGood?'success':'warn');
+    el.innerHTML=msgs; el.style.display='block';
+  } else {
+    document.getElementById('event-alert').style.display='none';
+  }
+
+  if(S.quarter>=S.maxQ){
+    document.getElementById('btn-next').disabled=true;
+    document.getElementById('game-over').style.display='block';
+    document.getElementById('phase-badge').textContent='Complete';
+  }
+}
+
+function updateKPIs(){
+  document.getElementById('kpi-spend').textContent=fmt(S.totalSpend);
+  document.getElementById('kpi-tco').textContent=fmt(S.totalTCO);
+  const avgQ=S.quarter>0?Math.round(S.qualityTotal/S.quarter):0;
+  const qEl=document.getElementById('kpi-quality');
+  qEl.textContent=avgQ+'/100';
+  qEl.className='kpi-val'+(avgQ>=80?' good':avgQ>=60?' warn':' bad');
+  document.getElementById('kpi-disruptions').textContent=S.totalDisruptions;
+}
+
+function renderBars(){
+  const maxTCO=Math.max(...S.history.map(h=>h.total));
+  const colors={purchase:'#2563eb',freight:'#d97706',quality:'#dc2626',holding:'#16a34a',admin:'#7c3aed',downtime:'#991b1b',qualification:'#4338ca',esg:'#065f46'};
+  let html='<div style="display:flex;align-items:flex-end;gap:6px;height:130px;padding:0 4px">';
+  S.history.forEach(h=>{
+    let bars='';
+    ['purchase','freight','quality','holding','admin','downtime','qualification','esg'].forEach(p=>{
+      const bh=Math.round((h[p]/maxTCO)*120);
+      if(bh>0) bars+='<div style="height:'+bh+'px;background:'+colors[p]+';width:100%" title="'+p+': '+fmt(h[p])+'"></div>';
+    });
+    html+='<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center"><div style="width:100%;display:flex;flex-direction:column-reverse;border-radius:3px 3px 0 0;overflow:hidden">'+bars+'</div><div style="font-size:10px;color:#9ca3af;margin-top:3px">Q'+h.q+'</div></div>';
+  });
+  html+='</div>';
+  html+='<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:.5rem">';
+  [['purchase','Purchase','#2563eb'],['freight','Freight','#d97706'],['quality','Quality','#dc2626'],['holding','Holding','#16a34a'],['downtime','Downtime','#991b1b'],['esg','ESG','#065f46']].forEach(function(item){
+    html+='<div style="display:flex;align-items:center;gap:3px;font-size:10px;color:#6b7280"><div style="width:8px;height:8px;border-radius:2px;background:'+item[2]+'"></div>'+item[1]+'</div>';
+  });
+  html+='</div>';
+  document.getElementById('chart-bars').innerHTML=html;
+}
+
+function renderQuarterBreakdown(h){
+  const parts=[['purchase','Purchase cost','#2563eb'],['freight','Freight & customs','#d97706'],['holding','Inventory holding','#16a34a'],['quality','Quality & rework','#dc2626'],['downtime','Downtime costs','#991b1b'],['esg','ESG & compliance','#065f46'],['admin','Admin & procurement','#7c3aed']];
+  let html='';
+  parts.forEach(function(p){
+    if(h[p[0]]>0){
+      const w=Math.round(h[p[0]]/h.total*100);
+      html+='<div class="breakdown-row"><div class="breakdown-dot" style="background:'+p[2]+'"></div><div class="breakdown-label">'+p[1]+'</div><div style="flex:2;padding:0 6px"><div class="progress-bar-outer"><div class="progress-bar-inner" style="width:'+w+'%;background:'+p[2]+'"></div></div></div><div class="breakdown-val">'+fmt(h[p[0]])+'</div></div>';
+    }
+  });
+  html+='<div style="border-top:1px solid #e5e7eb;margin-top:.5rem;padding-top:.5rem;display:flex;justify-content:space-between;font-weight:600;font-size:13px;color:#111"><span>Total TCO this quarter</span><span>'+fmt(h.total)+'</span></div>';
+  html+='<div class="hint" style="margin-top:4px">Demand: '+fmtN(h.demand)+' units | Defect rate: '+pct(h.defRate)+' | Quality: '+h.qualScore+'/100</div>';
+  document.getElementById('quarter-breakdown').innerHTML=html;
+}
+
+function renderEventLog(triggered,q){
+  const log=document.getElementById('event-log');
+  if(log.children[0] && log.children[0].dataset && log.children[0].dataset.empty) log.innerHTML='';
+  if(triggered.length===0){
+    const item=document.createElement('div');
+    item.className='event-item';
+    item.innerHTML='<span class="ev-round">Q'+q+'</span><span class="ev-text">No disruptions — smooth operations this quarter.</span><span class="ev-impact pos">—</span>';
+    log.prepend(item); return;
+  }
+  triggered.forEach(function(ev){
+    const isGood=ev.id==='good';
+    const cost=(ev.downtimeDays||0)*S.downtimeCost+(ev.esgFine||0);
+    const item=document.createElement('div');
+    item.className='event-item';
+    item.innerHTML='<span class="ev-round">Q'+q+'</span><span class="ev-text"><strong>'+ev.name+'</strong> — '+ev.msg+'</span><span class="ev-impact '+(isGood?'pos':'neg')+'">'+(isGood?'Saving':'−'+fmt(cost))+'</span>';
+    log.prepend(item);
+  });
+}
+
+function resetSim(){
+  S={supplierIdx:S.supplierIdx,demand:S.demand,freqIdx:S.freqIdx,safetyWeeks:S.safetyWeeks,coc:S.coc,downtimeCost:S.downtimeCost,reworkCost:S.reworkCost,quarter:0,maxQ:6,history:[],totalSpend:0,totalTCO:0,totalDisruptions:0,qualityTotal:0};
+  document.getElementById('kpi-spend').textContent='£0';
+  document.getElementById('kpi-tco').textContent='£0';
+  document.getElementById('kpi-quality').textContent='—';
+  document.getElementById('kpi-disruptions').textContent='0';
+  document.getElementById('round-label').textContent='Quarter 0 of 6';
+  document.getElementById('chart-bars').innerHTML='<div style="color:#9ca3af;font-size:12px;padding-top:2rem;text-align:center">Run a quarter to see data</div>';
+  document.getElementById('quarter-breakdown').innerHTML='<div style="color:#9ca3af;font-size:12px">Run a quarter to see the breakdown.</div>';
+  document.getElementById('event-log').innerHTML='<div style="color:#9ca3af;font-size:12px">No events yet.</div>';
+  document.getElementById('event-alert').style.display='none';
+  document.getElementById('game-over').style.display='none';
+  document.getElementById('btn-next').disabled=false;
+  document.getElementById('phase-badge').textContent='Setup phase';
+}
+
+function buildDebriefPrompt(){
+  if(S.history.length===0) return '';
+  const sup=SUPPLIERS[S.supplierIdx];
+  const hiddenCost=S.totalTCO-S.totalSpend;
+  const hiddenPct=Math.round(hiddenCost/S.totalTCO*100);
+  const avgQ=Math.round(S.qualityTotal/S.quarter);
+  const totalDefects=S.history.reduce(function(s,h){return s+h.defects},0);
+  const totalDowntime=S.history.reduce(function(s,h){return s+h.downtime},0);
+  const totalQuality=S.history.reduce(function(s,h){return s+h.quality},0);
+  const totalHolding=S.history.reduce(function(s,h){return s+h.holding},0);
+  const totalFreight=S.history.reduce(function(s,h){return s+h.freight},0);
+  const totalESG=S.history.reduce(function(s,h){return s+h.esg},0);
+  const allEvents=S.history.flatMap(function(h){return h.events.map(function(e){return 'Q'+h.q+': '+e.name+' — '+e.msg})});
+
+  return 'I am a student who just completed a Total Cost of Ownership (TCO) supply chain simulation. Please analyse my results and give me a structured debrief as if you are a supply chain management professor.\n\n=== MY SIMULATION RESULTS ===\n\nSupplier chosen: '+sup.name+' ('+sup.loc+')\nSupplier unit price: £'+sup.price+' per unit\nSupplier lead time: '+sup.leadWeeks+' weeks\nSupplier defect rate: '+pct(sup.defectRate)+'\nSupplier ESG rating: '+sup.esg+'\n\nSimulation settings:\n- Annual demand: '+fmtN(S.demand)+' units\n- Order frequency: '+freqLabels[S.freqIdx]+'\n- Safety stock buffer: '+S.safetyWeeks+' weeks\n- Cost of capital: '+Math.round(S.coc*100)+'%\n- Downtime cost per day: '+fmt(S.downtimeCost)+'\n- Rework cost per defect: '+fmt(S.reworkCost)+'\n\nFinancial results (over '+S.quarter+' quarters):\n- Total invoice spend (purchase price only): '+fmt(S.totalSpend)+'\n- TRUE total cost of ownership: '+fmt(S.totalTCO)+'\n- Hidden costs above invoice price: '+fmt(hiddenCost)+' ('+hiddenPct+'% of true TCO)\n- Freight & customs total: '+fmt(totalFreight)+'\n- Inventory holding costs total: '+fmt(totalHolding)+'\n- Quality & rework costs total: '+fmt(totalQuality)+' ('+fmtN(totalDefects)+' defective units)\n- Downtime & disruption costs total: '+fmt(totalDowntime)+'\n- ESG & compliance costs total: '+fmt(totalESG)+'\n\nOperational results:\n- Average quality score: '+avgQ+'/100\n- Total disruption events: '+S.totalDisruptions+'\n- Events that occurred:\n'+(allEvents.length>0?allEvents.map(function(e){return '  * '+e}).join('\n'):'  * None')+'\n\n=== PLEASE PROVIDE ===\n\n1. TCO diagnosis — what do my numbers reveal about the real cost structure of my supplier choice?\n2. Key mistakes — what procurement decisions drove hidden costs up?\n3. What would have happened differently with each of the other two suppliers?\n4. Three specific supply chain management lessons I should take away from this simulation.\n5. One exam-style question I should now be able to answer confidently based on this experience.';
+}
+
+function renderAnalysis(){
+  const el=document.getElementById('analysis-content');
+  if(S.history.length===0){
+    el.innerHTML='<div class="alert-box info">Complete all 6 quarters first.</div>';
+    return;
+  }
+  const sup=SUPPLIERS[S.supplierIdx];
+  const hiddenCost=S.totalTCO-S.totalSpend;
+  const hiddenPct=Math.round(hiddenCost/S.totalTCO*100);
+  const avgQ=Math.round(S.qualityTotal/S.quarter);
+  const disruptScore=Math.max(0,100-S.totalDisruptions*8);
+  const qualityScore=avgQ;
+  const costScore=Math.min(100,Math.max(0,Math.round(110-(S.totalTCO/(S.demand*sup.price*0.375))*10)));
+  const overallScore=Math.round(disruptScore*0.3+qualityScore*0.4+costScore*0.3);
+  const grade=overallScore>=85?'A':overallScore>=70?'B':overallScore>=55?'C':'D';
+  const gradeColor=overallScore>=85?'#16a34a':overallScore>=70?'#d97706':'#dc2626';
+
+  const totalFreight=S.history.reduce(function(s,h){return s+h.freight},0);
+  const totalHolding=S.history.reduce(function(s,h){return s+h.holding},0);
+  const totalQuality=S.history.reduce(function(s,h){return s+h.quality},0);
+  const totalDowntime=S.history.reduce(function(s,h){return s+h.downtime},0);
+  const totalESG=S.history.reduce(function(s,h){return s+h.esg},0);
+  const totalAdmin=S.history.reduce(function(s,h){return s+h.admin+h.qualification},0);
+  const totalDefects=S.history.reduce(function(s,h){return s+h.defects},0);
+  const pctPurchase=Math.round(S.totalSpend/S.totalTCO*100);
+  const prompt=buildDebriefPrompt();
+
+  let html='<div style="display:flex;align-items:center;gap:16px;margin-bottom:1.25rem">';
+  html+='<div class="score-ring" style="color:'+gradeColor+';border-color:'+gradeColor+'">'+grade+'</div>';
+  html+='<div><div style="font-size:15px;font-weight:600;color:#111">TCO management score: '+overallScore+'/100</div>';
+  html+='<div style="font-size:12px;color:#6b7280;margin-top:2px">'+sup.name+' | '+S.quarter+' quarters | '+S.totalDisruptions+' disruptions</div></div></div>';
+
+  html+='<div class="three-col" style="margin-bottom:1rem">';
+  html+='<div class="kpi"><div class="kpi-label">Invoice spend</div><div class="kpi-val">'+fmt(S.totalSpend)+'</div></div>';
+  html+='<div class="kpi"><div class="kpi-label">True TCO</div><div class="kpi-val bad">'+fmt(S.totalTCO)+'</div></div>';
+  html+='<div class="kpi"><div class="kpi-label">Hidden costs</div><div class="kpi-val '+(hiddenPct>=40?'bad':hiddenPct>=20?'warn':'good')+'">'+hiddenPct+'%</div></div></div>';
+
+  html+='<div class="card"><div class="card-title">Full cost breakdown — '+S.quarter+' quarters</div>';
+  html+='<table class="tco-table"><colgroup><col style="width:32%"><col style="width:18%"><col style="width:12%"><col style="width:38%"></colgroup>';
+  html+='<tr><th>Cost category</th><th>Total</th><th>% TCO</th><th>What this means</th></tr>';
+  html+='<tr><td>Purchase price</td><td>'+fmt(S.totalSpend)+'</td><td>'+pctPurchase+'%</td><td style="color:#6b7280;font-size:11px">The only cost visible in a simple price comparison</td></tr>';
+  html+='<tr><td>Freight & customs</td><td>'+fmt(totalFreight)+'</td><td>'+Math.round(totalFreight/S.totalTCO*100)+'%</td><td style="color:#6b7280;font-size:11px">+'+Math.round(totalFreight/S.totalSpend*100)+'% on top of purchase price</td></tr>';
+  html+='<tr><td>Inventory holding</td><td>'+fmt(totalHolding)+'</td><td>'+Math.round(totalHolding/S.totalTCO*100)+'%</td><td style="color:#6b7280;font-size:11px">Capital tied up in safety stock</td></tr>';
+  html+='<tr><td>Quality & rework</td><td>'+fmt(totalQuality)+'</td><td>'+Math.round(totalQuality/S.totalTCO*100)+'%</td><td style="color:#6b7280;font-size:11px">'+fmtN(totalDefects)+' defective units processed</td></tr>';
+  html+='<tr><td>Downtime & disruption</td><td>'+fmt(totalDowntime)+'</td><td>'+Math.round(totalDowntime/S.totalTCO*100)+'%</td><td style="color:#6b7280;font-size:11px">'+S.totalDisruptions+' risk events triggered</td></tr>';
+  html+='<tr><td>ESG & compliance</td><td>'+fmt(totalESG)+'</td><td>'+Math.round(totalESG/S.totalTCO*100)+'%</td><td style="color:#6b7280;font-size:11px">Ongoing penalties + event fines</td></tr>';
+  html+='<tr><td>Admin & qualification</td><td>'+fmt(totalAdmin)+'</td><td>'+Math.round(totalAdmin/S.totalTCO*100)+'%</td><td style="color:#6b7280;font-size:11px">Procurement overhead</td></tr>';
+  html+='<tr class="total-row"><td>Total TCO</td><td>'+fmt(S.totalTCO)+'</td><td>100%</td><td style="font-size:11px">vs. invoice: '+fmt(S.totalSpend)+'</td></tr>';
+  html+='</table></div>';
+
+  html+='<div class="card"><div class="card-title">Performance scorecard</div><div class="three-col">';
+  [['Quality',qualityScore,'#16a34a'],['Resilience',disruptScore,'#2563eb'],['Cost efficiency',Math.min(costScore,100),'#d97706']].forEach(function(item){
+    const col=item[1]>=80?'#16a34a':item[1]>=60?'#d97706':'#dc2626';
+    html+='<div><div style="font-size:12px;color:#6b7280;margin-bottom:4px">'+item[0]+'</div>';
+    html+='<div style="font-size:18px;font-weight:600;color:'+col+'">'+item[1]+'/100</div>';
+    html+='<div class="progress-bar-outer" style="margin-top:4px"><div class="progress-bar-inner" style="width:'+item[1]+'%;background:'+item[2]+'"></div></div></div>';
+  });
+  html+='</div></div>';
+
+  html+='<div class="card"><div class="card-title">Get your AI debrief — paste into any LLM</div>';
+  html+='<div style="font-size:12px;color:#6b7280;margin-bottom:.75rem;line-height:1.6">Your full simulation results are packaged as a structured prompt below. Copy it and paste it into ChatGPT, Gemini, Claude, or any AI — and ask for a professor-style debrief of your TCO decisions.</div>';
+  html+='<div class="copy-box" id="debrief-box">'+prompt+'</div>';
+  html+='<div style="display:flex;align-items:center;gap:8px"><button class="btn btn-copy" id="copy-btn" onclick="copyDebrief()">Copy debrief prompt</button><span class="copy-success" id="copy-success">Copied! Paste it into any LLM now.</span></div></div>';
+
+  html+='<div style="margin-top:.75rem;display:flex;gap:8px;flex-wrap:wrap">';
+  html+='<button class="btn" onclick="resetSim();switchTab(\'setup\')">Try a different supplier</button>';
+  html+='<button class="btn" onclick="resetSim();switchTab(\'run\')">Run again — same supplier</button></div>';
+
+  el.innerHTML=html;
+}
+
+function copyDebrief(){
+  const text=document.getElementById('debrief-box').textContent;
+  navigator.clipboard.writeText(text).then(function(){
+    document.getElementById('copy-btn').textContent='Copied!';
+    document.getElementById('copy-success').style.display='inline';
+    setTimeout(function(){
+      document.getElementById('copy-btn').textContent='Copy debrief prompt';
+      document.getElementById('copy-success').style.display='none';
+    },3000);
+  }).catch(function(){
+    const box=document.getElementById('debrief-box');
+    const range=document.createRange();
+    range.selectNodeContents(box);
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(range);
+    alert('Text selected — press Ctrl+C (or Cmd+C) to copy.');
+  });
+}
+</script>
+</body>
+</html>
